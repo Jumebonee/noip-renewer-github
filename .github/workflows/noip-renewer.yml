@@ -44,49 +44,64 @@ jobs:
               )
               page = context.new_page()
 
-              print("Opening No-IP login page...")
-              page.goto("https://noip.com", wait_until="networkidle")
-              page.fill('input[name="username"]', username)
-              page.fill('input[name="password"]', password)
-              page.click('button[type="submit"], button:has-text("Log In")')
+              try:
+                  print("Opening No-IP login page...")
+                  page.goto("https://noip.com", wait_until="domcontentloaded")
+                  page.wait_for_selector('input[name="username"], input[type="email"], input[type="text"]', timeout=15000)
+                  page.locator('input[name="username"], input[type="email"], input[type="text"]').first.fill(username)
+                  page.locator('input[name="password"], input[type="password"]').first.fill(password)
+                  page.locator('button[type="submit"], button:has-text("Log In")').first.click()
 
-              print("Entering 2FA TOTP code...")
-              page.wait_for_selector('input[name="totp"], input[id*="totp"], input[type="tel"], input[type="text"]', timeout=15000)
-              code = pyotp.TOTP(totp_key).now()
-              otp_input = page.locator('input[name="totp"], input[id*="totp"], input[type="tel"], input[type="text"]').first
-              otp_input.fill(code)
-              page.keyboard.press("Enter")
-              page.wait_for_timeout(5000)
-              print("Login completed.")
+                  print("Entering 2FA TOTP code...")
+                  page.wait_for_selector('input[name="totp"], input[id*="totp"], input[type="tel"], input[type="text"]', timeout=15000)
+                  code = pyotp.TOTP(totp_key).now()
+                  otp_input = page.locator('input[name="totp"], input[id*="totp"], input[type="tel"], input[type="text"]').first
+                  otp_input.fill(code)
+                  page.keyboard.press("Enter")
+                  page.wait_for_timeout(5000)
+                  print("Login completed.")
 
-              pages_to_check = [
-                  ("Dynamic DNS", "https://noip.com"),
-                  ("Managed DNS Records", "https://noip.com")
-              ]
+                  pages_to_check = [
+                      ("Dynamic DNS", "https://noip.com"),
+                      ("Managed DNS Records", "https://noip.com")
+                  ]
 
-              confirmed_any = False
-              for label, url in pages_to_check:
-                  print(f"Checking {label} ({url})...")
-                  page.goto(url, wait_until="networkidle")
-                  page.wait_for_timeout(4000)
+                  confirmed_any = False
+                  for label, url in pages_to_check:
+                      print(f"Checking {label} ({url})...")
+                      page.goto(url, wait_until="domcontentloaded")
+                      page.wait_for_timeout(5000)
 
-                  confirm_buttons = page.locator('button:has-text("Confirm"), a:has-text("Confirm")')
-                  count = confirm_buttons.count()
-                  print(f"Found {count} Confirm button(s) on {label}.")
+                      confirm_buttons = page.locator('button:has-text("Confirm"), a:has-text("Confirm")')
+                      count = confirm_buttons.count()
+                      print(f"Found {count} Confirm button(s) on {label}.")
 
-                  for i in range(count):
-                      btn = confirm_buttons.nth(i)
-                      if btn.is_visible():
-                          print(f"Clicking Confirm button #{i+1} on {label}...")
-                          btn.click()
-                          page.wait_for_timeout(3000)
-                          confirmed_any = True
+                      for i in range(count):
+                          btn = confirm_buttons.nth(i)
+                          if btn.is_visible():
+                              print(f"Clicking Confirm button #{i+1} on {label}...")
+                              btn.click()
+                              page.wait_for_timeout(3000)
+                              confirmed_any = True
 
-              if not confirmed_any:
-                  print("Finished: No hostnames currently require confirmation.")
-              else:
-                  print("Finished: Hostname confirmation clicked!")
+                  if not confirmed_any:
+                      print("Finished: No hostnames currently require confirmation.")
+                  else:
+                      print("Finished: Hostname confirmation clicked!")
 
-              browser.close()
+              except Exception as e:
+                  print(f"Error occurred: {e}")
+                  print(f"Current URL: {page.url}")
+                  page.screenshot(path="error.png")
+                  raise
+              finally:
+                  browser.close()
           EOF
           python renew.py
+
+      - name: Upload Error Screenshot if Failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: error-screenshot
+          path: error.png
