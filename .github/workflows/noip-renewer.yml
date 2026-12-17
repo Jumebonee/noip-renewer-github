@@ -63,9 +63,18 @@ jobs:
                   code = pyotp.TOTP(totp_key).now()
                   otp_input = page.locator('input[type="text"]:visible, input[type="tel"]:visible, input[type="number"]:visible').first
                   otp_input.fill(code)
-                  page.keyboard.press("Enter")
-                  page.wait_for_timeout(5000)
-                  print(f"Login completed. Current URL: {page.url}")
+                  
+                  verify_btn = page.locator('button[type="submit"]:visible, button:has-text("Verify"):visible, input[type="submit"]:visible').first
+                  if verify_btn.count() > 0:
+                      verify_btn.click()
+                  else:
+                      page.keyboard.press("Enter")
+
+                  page.wait_for_timeout(6000)
+                  print(f"After 2FA - URL: {page.url} | Title: {page.title()}")
+
+                  if "login" in page.url or "2fa" in page.url or "chrome-error" in page.url:
+                      raise Exception(f"Login/2FA failed! Stuck on {page.url}")
 
                   pages_to_check = [
                       ("Dynamic DNS", ddns_url),
@@ -77,6 +86,7 @@ jobs:
                       print(f"Checking {label} ({url})...")
                       page.goto(url, wait_until="domcontentloaded")
                       page.wait_for_timeout(5000)
+                      print(f"Loaded {label} - Page Title: {page.title()}")
 
                       confirm_buttons = page.locator('button:has-text("Confirm"):visible, a:has-text("Confirm"):visible')
                       count = confirm_buttons.count()
