@@ -37,7 +37,7 @@ jobs:
               print("Missing secrets! Check NO_IP_USERNAME_1, NO_IP_PASSWORD_1, NO_IP_TOTP_KEY_1.")
               exit(1)
 
-          login_url = "https://noip.com" + "/login"
+          login_url = "https://www.noip.com" + "/login"
           ddns_url = "https://noip.com" + "/dynamic-dns"
           records_url = "https://noip.com" + "/dns/records"
 
@@ -51,19 +51,21 @@ jobs:
               try:
                   print(f"Opening {login_url}...")
                   page.goto(login_url, wait_until="domcontentloaded")
-                  page.wait_for_selector('input[name="username"], input[type="email"]', timeout=15000)
-                  page.locator('input[name="username"], input[type="email"]').first.fill(username)
-                  page.locator('input[name="password"], input[type="password"]').first.fill(password)
-                  page.locator('button[type="submit"], button:has-text("Log In")').first.click()
+                  page.locator('input[name="username"]:visible, input[type="email"]:visible').first.fill(username)
+                  page.locator('input[name="password"]:visible, input[type="password"]:visible').first.fill(password)
+                  page.locator('button[type="submit"]:visible, button:has-text("Log In"):visible').first.click()
 
-                  print("Entering 2FA TOTP code...")
-                  page.wait_for_selector('input[name="totp"], input[id*="totp"], input[type="tel"], input[type="text"]', timeout=15000)
+                  print("Waiting for 2FA page...")
+                  page.wait_for_url("**/2fa/**", timeout=15000)
+                  page.wait_for_timeout(2000)
+
+                  print("Entering visible 2FA TOTP code...")
                   code = pyotp.TOTP(totp_key).now()
-                  otp_input = page.locator('input[name="totp"], input[id*="totp"], input[type="tel"], input[type="text"]').first
+                  otp_input = page.locator('input[type="text"]:visible, input[type="tel"]:visible, input[type="number"]:visible').first
                   otp_input.fill(code)
                   page.keyboard.press("Enter")
                   page.wait_for_timeout(5000)
-                  print("Login completed.")
+                  print(f"Login completed. Current URL: {page.url}")
 
                   pages_to_check = [
                       ("Dynamic DNS", ddns_url),
@@ -76,17 +78,16 @@ jobs:
                       page.goto(url, wait_until="domcontentloaded")
                       page.wait_for_timeout(5000)
 
-                      confirm_buttons = page.locator('button:has-text("Confirm"), a:has-text("Confirm")')
+                      confirm_buttons = page.locator('button:has-text("Confirm"):visible, a:has-text("Confirm"):visible')
                       count = confirm_buttons.count()
                       print(f"Found {count} Confirm button(s) on {label}.")
 
                       for i in range(count):
                           btn = confirm_buttons.nth(i)
-                          if btn.is_visible():
-                              print(f"Clicking Confirm button #{i+1} on {label}...")
-                              btn.click()
-                              page.wait_for_timeout(3000)
-                              confirmed_any = True
+                          print(f"Clicking Confirm button #{i+1} on {label}...")
+                          btn.click()
+                          page.wait_for_timeout(3000)
+                          confirmed_any = True
 
                   if not confirmed_any:
                       print("Finished: No hostnames currently require confirmation.")
