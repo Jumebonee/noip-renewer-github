@@ -37,6 +37,10 @@ jobs:
               print("Missing secrets! Check NO_IP_USERNAME_1, NO_IP_PASSWORD_1, NO_IP_TOTP_KEY_1.")
               exit(1)
 
+          login_url = "https://noip.com" + "/login"
+          ddns_url = "https://noip.com" + "/dynamic-dns"
+          records_url = "https://noip.com" + "/dns/records"
+
           with sync_playwright() as p:
               browser = p.chromium.launch(headless=True)
               context = browser.new_context(
@@ -45,10 +49,10 @@ jobs:
               page = context.new_page()
 
               try:
-                  print("Opening No-IP login page...")
-                  page.goto("https://noip.com", wait_until="domcontentloaded")
-                  page.wait_for_selector('input[name="username"], input[type="email"], input[type="text"]', timeout=15000)
-                  page.locator('input[name="username"], input[type="email"], input[type="text"]').first.fill(username)
+                  print(f"Opening {login_url}...")
+                  page.goto(login_url, wait_until="domcontentloaded")
+                  page.wait_for_selector('input[name="username"], input[type="email"]', timeout=15000)
+                  page.locator('input[name="username"], input[type="email"]').first.fill(username)
                   page.locator('input[name="password"], input[type="password"]').first.fill(password)
                   page.locator('button[type="submit"], button:has-text("Log In")').first.click()
 
@@ -62,8 +66,8 @@ jobs:
                   print("Login completed.")
 
                   pages_to_check = [
-                      ("Dynamic DNS", "https://noip.com"),
-                      ("Managed DNS Records", "https://noip.com")
+                      ("Dynamic DNS", ddns_url),
+                      ("Managed DNS Records", records_url)
                   ]
 
                   confirmed_any = False
