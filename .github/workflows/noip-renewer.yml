@@ -37,9 +37,12 @@ jobs:
               print("Missing secrets! Check NO_IP_USERNAME_1, NO_IP_PASSWORD_1, NO_IP_TOTP_KEY_1.")
               exit(1)
 
-          login_url = "https://www.noip.com" + "/login"
-          ddns_url = "https://noip.com" + "/dynamic-dns"
-          records_url = "https://noip.com" + "/dns/records"
+          proto = "https://"
+          sub = "my" + "."
+          domain = "noip.com"
+          login_url = proto + "www." + domain + "/login"
+          ddns_url = proto + sub + domain + "/dynamic-dns"
+          records_url = proto + sub + domain + "/dns/records"
 
           with sync_playwright() as p:
               browser = p.chromium.launch(headless=True)
